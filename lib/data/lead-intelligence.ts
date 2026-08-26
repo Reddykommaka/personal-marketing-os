@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { analyzeLead } from "@/lib/scoring/lead-intelligence";
+import { createActivity } from "@/lib/data/activities";
 export type LeadIntelligenceRecord = {
   id: string;
   owner_id: string;
@@ -95,6 +96,19 @@ export async function analyzeAndSaveLead(
   if (scoreError) {
     throw new Error(`Failed to save lead score: ${scoreError.message}`);
   }
+
+  await createActivity({
+    lead_id: lead.id,
+    opportunity_id: null,
+    type: "LEAD_ANALYZED",
+    title: "Lead intelligence analyzed",
+    description: "Lead qualification and opportunity intelligence were calculated.",
+    metadata: {
+      total_score: analysis.total_score,
+      potential_value: analysis.potential_value,
+      recommended_services: analysis.recommended_services,
+    },
+  });
 
   return {
     analysis: savedAnalysis,

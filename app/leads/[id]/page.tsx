@@ -3,8 +3,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { LeadIntelligence } from "@/components/leads/lead-intelligence";
+import { LeadOutreach } from "@/components/leads/lead-outreach";
+import { LeadFollowup } from "@/components/leads/lead-followup";
+import { LeadActivityTimeline } from "@/components/leads/lead-activity-timeline";
 import { getLeadById } from "@/lib/data/leads";
 import { getLeadIntelligence } from "@/lib/data/lead-intelligence";
+import { getLeadOutreach } from "@/lib/data/lead-outreach";
+import { getLeadFollowup } from "@/lib/data/lead-followups";
+import { getLeadActivities } from "@/lib/data/activities";
 
 type LeadDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -21,7 +27,24 @@ export default async function LeadDetailPage({
     notFound();
   }
 
-  const intelligence = await getLeadIntelligence(id);
+  const [
+    intelligence,
+    outreachDrafts,
+    followup,
+    activities,
+  ] = await Promise.all([
+    getLeadIntelligence(id),
+    getLeadOutreach(id),
+    getLeadFollowup(id),
+    getLeadActivities(id),
+  ]);
+
+  const recommendedChannel =
+    outreachDrafts.find(
+      (draft) =>
+        draft.message_type === "INITIAL_OUTREACH" &&
+        draft.channel !== "FOLLOW_UP",
+    )?.channel ?? null;
 
   return (
     <div className="flex min-h-screen">
@@ -113,6 +136,16 @@ export default async function LeadDetailPage({
             lead={lead}
             intelligence={intelligence}
           />
+
+          <LeadOutreach
+            lead={lead}
+            initialDrafts={outreachDrafts}
+            recommendedChannel={recommendedChannel}
+          />
+
+          <LeadFollowup followup={followup} />
+
+          <LeadActivityTimeline activities={activities} />
         </div>
       </main>
     </div>
