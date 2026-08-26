@@ -1,9 +1,10 @@
-import { getLeads } from "@/lib/data/leads";
+import { getLeadSources, getLeads } from "@/lib/data/leads";
+import { LeadsWorkspace } from "@/components/leads/leads-workspace";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Sidebar } from "@/components/layout/sidebar";
 
 export default async function LeadsPage() {
-  const leads = await getLeads();
+  const [leads, sources] = await Promise.all([getLeads(), getLeadSources()]);
 
   return (
     <div className="flex min-h-screen">
@@ -20,7 +21,7 @@ export default async function LeadsPage() {
         </header>
 
         <div className="space-y-5 p-4 md:p-7">
-          <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-2xl font-semibold tracking-tight">
                 Lead Workspace
@@ -29,6 +30,8 @@ export default async function LeadsPage() {
                 {leads.length} total leads
               </p>
             </div>
+
+            <LeadsWorkspace leads={leads} sources={sources} />
           </div>
 
           <Card>

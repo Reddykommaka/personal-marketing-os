@@ -10,11 +10,15 @@ export async function getLeads() {
       owner_id,
       name,
       company_name,
+      website,
       email,
       phone,
       location,
       industry,
       business_type,
+      source_id,
+      services_potentially_needed,
+      notes,
       status,
       priority,
       lead_score,
@@ -59,4 +63,19 @@ export async function getLeadStats() {
         new Date(lead.next_followup_at) <= now,
     ).length,
   };
+}
+
+export async function getLeadSources() {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("lead_sources")
+    .select("id, name, description")
+    .order("name", { ascending: true });
+
+  if (error) {
+    throw new Error(`Failed to load lead sources: ${error.message}`);
+  }
+
+  return data;
 }
