@@ -79,3 +79,59 @@ export async function getLeadSources() {
 
   return data;
 }
+
+export async function getLeadById(id: string) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError) {
+    throw new Error("Unable to verify the current user.");
+  }
+
+  if (!user) {
+    throw new Error("You must be signed in to view a lead.");
+  }
+
+  const { data, error } = await supabase
+    .from("leads")
+    .select(`
+      id,
+      owner_id,
+      company_id,
+      contact_id,
+      source_id,
+      name,
+      company_name,
+      website,
+      email,
+      phone,
+      location,
+      industry,
+      business_type,
+      social_links,
+      services_potentially_needed,
+      notes,
+      status,
+      priority,
+      lead_score,
+      opportunity_score,
+      opportunity_temperature,
+      created_at,
+      last_contacted_at,
+      next_followup_at,
+      updated_at
+    `)
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to load lead: ${error.message}`);
+  }
+
+  return data;
+}

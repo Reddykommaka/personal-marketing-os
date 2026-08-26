@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getLeadSources, getLeads } from "@/lib/data/leads";
 import { LeadsWorkspace } from "@/components/leads/leads-workspace";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,9 +51,10 @@ export default async function LeadsPage() {
               ) : (
                 <div className="space-y-2">
                   {leads.map((lead) => (
-                    <div
+                    <Link
                       key={lead.id}
-                      className="grid gap-3 rounded-lg border border-[var(--line)] p-4 md:grid-cols-[1.4fr_1fr_0.8fr_0.7fr_0.7fr]"
+                      href={`/leads/${lead.id}`}
+                      className="grid gap-3 rounded-lg border border-[var(--line)] p-4 transition hover:border-violet-500/40 hover:bg-black/5 dark:hover:bg-white/5 md:grid-cols-[1.4fr_1fr_0.8fr_0.7fr_0.7fr]"
                     >
                       <div>
                         <div className="font-medium">{lead.name}</div>
@@ -94,7 +96,7 @@ export default async function LeadsPage() {
                           {lead.lead_score}
                         </div>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               )}
