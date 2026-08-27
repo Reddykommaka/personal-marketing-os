@@ -6,12 +6,14 @@ import { LeadIntelligence } from "@/components/leads/lead-intelligence";
 import { LeadOutreach } from "@/components/leads/lead-outreach";
 import { LeadFollowup } from "@/components/leads/lead-followup";
 import { LeadResponse } from "@/components/leads/lead-response";
+import { LeadOpportunity } from "@/components/leads/lead-opportunity";
 import { LeadActivityTimeline } from "@/components/leads/lead-activity-timeline";
 import { getLeadById } from "@/lib/data/leads";
 import { getLeadIntelligence } from "@/lib/data/lead-intelligence";
 import { getLeadOutreach } from "@/lib/data/lead-outreach";
 import { getLeadFollowup } from "@/lib/data/lead-followups";
 import { getLeadActivities } from "@/lib/data/activities";
+import { getLeadOpportunities } from "@/lib/data/opportunities";
 
 type LeadDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -33,11 +35,13 @@ export default async function LeadDetailPage({
     outreachDrafts,
     followup,
     activities,
+    opportunities,
   ] = await Promise.all([
     getLeadIntelligence(id),
     getLeadOutreach(id),
     getLeadFollowup(id),
     getLeadActivities(id),
+    getLeadOpportunities(id),
   ]);
 
   const recommendedChannel =
@@ -145,6 +149,11 @@ export default async function LeadDetailPage({
           />
 
           <LeadResponse leadId={id} />
+
+          <LeadOpportunity
+            leadId={id}
+            initialOpportunities={opportunities}
+          />
 
           <LeadFollowup followup={followup} />
 
