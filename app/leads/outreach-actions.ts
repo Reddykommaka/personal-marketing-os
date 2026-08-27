@@ -1,10 +1,22 @@
 "use server";
 
-import { generateAndSaveLeadOutreach } from "@/lib/data/lead-outreach";
+import {
+  approveLeadMessage,
+  generateAndSaveLeadOutreach,
+  markLeadMessageSent,
+} from "@/lib/data/lead-outreach";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
 
 export async function generateOutreachAction(lead: Lead) {
   return generateAndSaveLeadOutreach(lead);
+}
+
+export async function approveOutreachAction(messageId: string) {
+  return approveLeadMessage(messageId);
+}
+
+export async function markOutreachSentAction(messageId: string) {
+  return markLeadMessageSent(messageId);
 }

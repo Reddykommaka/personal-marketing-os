@@ -184,3 +184,165 @@ export async function getLeadOutreach(leadId: string) {
 
   return data;
 }
+
+export async function approveLeadMessage(messageId: string) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError) {
+    throw new Error("Unable to verify the current user.");
+  }
+
+  if (!user) {
+    throw new Error("You must be signed in to approve outreach.");
+  }
+
+  const { data: message, error: messageError } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("id", messageId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (messageError) {
+    throw new Error(`Failed to load message: ${messageError.message}`);
+  }
+
+  if (!message) {
+    throw new Error("Outreach message not found.");
+  }
+
+  if (message.sent_at) {
+    throw new Error("This message has already been marked as sent.");
+  }
+
+  const { data, error } = await supabase
+    .from("messages")
+    .update({ approved: true })
+    .eq("id", messageId)
+    .eq("owner_id", user.id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Failed to approve outreach: ${error.message}`);
+  }
+
+  if (message.lead_id) {
+    await createActivity({
+      lead_id: message.lead_id,
+      opportunity_id: null,
+      type: "OUTREACH_APPROVED",
+      title: "Outreach approved",
+      description: `${message.channel} outreach was approved for sending.`,
+      metadata: {
+        message_id: message.id,
+        channel: message.channel,
+        message_type: message.message_type,
+      },
+    });
+  }
+
+  return data;
+}
+
+export async function markLeadMessageSent(messageId: string) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError) {
+    throw new Error("Unable to verify the current user.");
+  }
+
+  if (!user) {
+    throw new Error("You must be signed in to mark outreach as sent.");
+  }
+
+  const { data: message, error: messageError } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("id", messageId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (messageError) {
+    throw new Error(`Failed to load message: ${messageError.message}`);
+  }
+
+  if (!message) {
+    throw new Error("Outreach message not found.");
+  }
+
+  if (!message.approved) {
+    throw new Error("Approve the outreach before marking it as sent.");
+  }
+
+  if (message.sent_at) {
+    throw new Error("This message has already been marked as sent.");
+  }
+
+  const sentAt = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from("messages")
+    .update({ sent_at: sentAt })
+    .eq("id", messageId)
+    .eq("owner_id", user.id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Failed to mark outreach as sent: ${error.message}`);
+  }
+
+  if (message.lead_id) {
+    const { error: interactionError } = await supabase
+      .from("interactions")
+      .insert({
+        owner_id: user.id,
+        lead_id: message.lead_id,
+        contact_id: null,
+        channel: message.channel,
+        direction: "OUTBOUND",
+        subject: message.subject,
+        content: message.body,
+        occurred_at: sentAt,
+        metadata: {
+          message_id: message.id,
+          message_type: message.message_type,
+          manually_confirmed: true,
+        },
+      });
+
+    if (interactionError) {
+      throw new Error(
+        `Message was marked sent, but interaction logging failed: ${interactionError.message}`,
+      );
+    }
+
+    await createActivity({
+      lead_id: message.lead_id,
+      opportunity_id: null,
+      type: "OUTREACH_SENT",
+      title: "Outreach marked as sent",
+      description: `${message.channel} outreach was confirmed as sent.`,
+      metadata: {
+        message_id: message.id,
+        channel: message.channel,
+        message_type: message.message_type,
+        sent_at: sentAt,
+        manually_confirmed: true,
+      },
+    });
+  }
+
+  return data;
+}

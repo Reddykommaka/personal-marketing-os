@@ -9,7 +9,11 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import { generateOutreachAction } from "@/app/leads/outreach-actions";
+import {
+  approveOutreachAction,
+  generateOutreachAction,
+  markOutreachSentAction,
+} from "@/app/leads/outreach-actions";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
@@ -21,6 +25,7 @@ type OutreachDraft = {
   subject: string | null;
   body: string;
   approved: boolean;
+  sent_at: string | null;
   created_at: string;
 };
 
@@ -99,6 +104,62 @@ export function LeadOutreach({
     } catch {
       setError("Unable to copy this draft.");
     }
+  }
+
+  function approveDraft(draft: OutreachDraft) {
+    setError("");
+
+    startTransition(async () => {
+      try {
+        const updated = await approveOutreachAction(draft.id);
+
+        setDrafts((current) =>
+          current.map((item) =>
+            item.id === updated.id
+              ? {
+                  ...item,
+                  approved: updated.approved,
+                  sent_at: updated.sent_at,
+                }
+              : item,
+          ),
+        );
+      } catch (value) {
+        setError(
+          value instanceof Error
+            ? value.message
+            : "Failed to approve outreach.",
+        );
+      }
+    });
+  }
+
+  function markSent(draft: OutreachDraft) {
+    setError("");
+
+    startTransition(async () => {
+      try {
+        const updated = await markOutreachSentAction(draft.id);
+
+        setDrafts((current) =>
+          current.map((item) =>
+            item.id === updated.id
+              ? {
+                  ...item,
+                  approved: updated.approved,
+                  sent_at: updated.sent_at,
+                }
+              : item,
+          ),
+        );
+      } catch (value) {
+        setError(
+          value instanceof Error
+            ? value.message
+            : "Failed to mark outreach as sent.",
+        );
+      }
+    });
   }
 
   return (
@@ -181,8 +242,20 @@ export function LeadOutreach({
                   </div>
                 </div>
 
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-medium text-amber-300">
-                  Draft
+                <span
+                  className={
+                    draft.sent_at
+                      ? "rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-300"
+                      : draft.approved
+                        ? "rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[10px] font-medium text-cyan-300"
+                        : "rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-medium text-amber-300"
+                  }
+                >
+                  {draft.sent_at
+                    ? "Sent"
+                    : draft.approved
+                      ? "Approved"
+                      : "Draft"}
                 </span>
               </div>
 
@@ -202,7 +275,7 @@ export function LeadOutreach({
                 {draft.body}
               </div>
 
-              <div className="mt-4 flex justify-end">
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => copyDraft(draft)}
@@ -220,6 +293,30 @@ export function LeadOutreach({
                     </>
                   )}
                 </button>
+
+                {!draft.approved && !draft.sent_at ? (
+                  <button
+                    type="button"
+                    onClick={() => approveDraft(draft)}
+                    disabled={isPending}
+                    className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Approve
+                  </button>
+                ) : null}
+
+                {draft.approved && !draft.sent_at ? (
+                  <button
+                    type="button"
+                    onClick={() => markSent(draft)}
+                    disabled={isPending}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Mark as Sent
+                  </button>
+                ) : null}
               </div>
             </article>
           ))}
