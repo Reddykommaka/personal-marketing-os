@@ -20,3 +20,16 @@ export async function approveOutreachAction(messageId: string) {
 export async function markOutreachSentAction(messageId: string) {
   return markLeadMessageSent(messageId);
 }
+
+export async function recordLeadResponseAction(input: {
+  leadId: string;
+  channel: string;
+  content: string;
+  occurredAt?: string;
+}) {
+  const { recordLeadResponse } = await import(
+    "@/lib/data/lead-responses"
+  );
+
+  return recordLeadResponse(input);
+}

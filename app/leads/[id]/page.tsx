@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { LeadIntelligence } from "@/components/leads/lead-intelligence";
 import { LeadOutreach } from "@/components/leads/lead-outreach";
 import { LeadFollowup } from "@/components/leads/lead-followup";
+import { LeadResponse } from "@/components/leads/lead-response";
 import { LeadActivityTimeline } from "@/components/leads/lead-activity-timeline";
 import { getLeadById } from "@/lib/data/leads";
 import { getLeadIntelligence } from "@/lib/data/lead-intelligence";
@@ -142,6 +143,8 @@ export default async function LeadDetailPage({
             initialDrafts={outreachDrafts}
             recommendedChannel={recommendedChannel}
           />
+
+          <LeadResponse leadId={id} />
 
           <LeadFollowup followup={followup} />
 
