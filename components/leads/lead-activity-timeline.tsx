@@ -1,8 +1,11 @@
 import {
   Activity,
+  BriefcaseBusiness,
   CheckCircle2,
+  ClipboardList,
   MessageSquare,
   Sparkles,
+  Trophy,
 } from "lucide-react";
 
 type ActivityRecord = {
@@ -22,9 +25,21 @@ function activityIcon(type: string) {
     case "LEAD_ANALYZED":
       return <Sparkles className="h-4 w-4" />;
     case "OUTREACH_GENERATED":
+    case "OUTREACH_APPROVED":
+    case "OUTREACH_SENT":
       return <MessageSquare className="h-4 w-4" />;
     case "FOLLOWUP_SCHEDULED":
       return <CheckCircle2 className="h-4 w-4" />;
+    case "OPPORTUNITY_CREATED":
+    case "OPPORTUNITY_UPDATED":
+      return <BriefcaseBusiness className="h-4 w-4" />;
+    case "REQUIREMENTS_CREATED":
+    case "REQUIREMENTS_UPDATED":
+      return <ClipboardList className="h-4 w-4" />;
+    case "CLIENT_CREATED":
+      return <Trophy className="h-4 w-4" />;
+    case "RESPONSE_RECEIVED":
+      return <MessageSquare className="h-4 w-4" />;
     default:
       return <Activity className="h-4 w-4" />;
   }

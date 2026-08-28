@@ -8,6 +8,7 @@ import {
   Plus,
 } from "lucide-react";
 import { createOpportunityAction, updateOpportunityAction } from "@/app/leads/opportunity-actions";
+import { convertLeadToClientAction } from "@/app/leads/client-actions";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Opportunity =
@@ -49,31 +50,33 @@ export function LeadOpportunity({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [clientCreated, setClientCreated] = useState(false);
 
-  const openOpportunity = opportunities.find(
-    (item) => item.status === "OPEN",
-  );
+  const currentOpportunity =
+    opportunities.find((item) => item.status === "OPEN") ??
+    opportunities[0] ??
+    null;
 
   function beginEdit() {
-    if (!openOpportunity) {
+    if (!currentOpportunity) {
       return;
     }
 
     setEditingStage(
-      stages.includes(openOpportunity.stage as (typeof stages)[number])
-        ? (openOpportunity.stage as (typeof stages)[number])
+      stages.includes(currentOpportunity.stage as (typeof stages)[number])
+        ? (currentOpportunity.stage as (typeof stages)[number])
         : "DISCOVERY",
     );
-    setEditingProbability(String(openOpportunity.probability));
-    setEditingValue(String(openOpportunity.value));
-    setEditingNotes(openOpportunity.notes ?? "");
-    setEditingCloseDate(openOpportunity.expected_close_date ?? "");
+    setEditingProbability(String(currentOpportunity.probability));
+    setEditingValue(String(currentOpportunity.value));
+    setEditingNotes(currentOpportunity.notes ?? "");
+    setEditingCloseDate(currentOpportunity.expected_close_date ?? "");
     setError("");
     setMessage("");
   }
 
   function saveOpportunity() {
-    if (!openOpportunity) {
+    if (!currentOpportunity) {
       return;
     }
 
@@ -100,7 +103,7 @@ export function LeadOpportunity({
     startTransition(async () => {
       try {
         const updated = await updateOpportunityAction({
-          opportunityId: openOpportunity.id,
+          opportunityId: currentOpportunity.id,
           stage: editingStage,
           value: numericValue,
           probability: numericProbability,
@@ -128,7 +131,7 @@ export function LeadOpportunity({
   function updateOutcome(
     status: "WON" | "LOST" | "ON_HOLD",
   ) {
-    if (!openOpportunity) {
+    if (!currentOpportunity) {
       return;
     }
 
@@ -138,7 +141,7 @@ export function LeadOpportunity({
     startTransition(async () => {
       try {
         const updated = await updateOpportunityAction({
-          opportunityId: openOpportunity.id,
+          opportunityId: currentOpportunity.id,
           status,
         });
 
@@ -160,6 +163,34 @@ export function LeadOpportunity({
           value instanceof Error
             ? value.message
             : "Failed to update opportunity.",
+        );
+      }
+    });
+  }
+
+  function convertToClient() {
+    if (!currentOpportunity || currentOpportunity.status !== "WON") {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    startTransition(async () => {
+      try {
+        const result = await convertLeadToClientAction(leadId);
+
+        setClientCreated(true);
+        setMessage(
+          result.created
+            ? "Lead converted to client."
+            : "This lead is already a client.",
+        );
+      } catch (value) {
+        setError(
+          value instanceof Error
+            ? value.message
+            : "Failed to convert lead to client.",
         );
       }
     });
@@ -253,7 +284,7 @@ export function LeadOpportunity({
         </div>
       </div>
 
-      {openOpportunity ? (
+      {currentOpportunity ? (
         <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
           <div className="flex items-center gap-2 text-sm font-medium text-emerald-300">
             <CheckCircle2 className="h-4 w-4" />
@@ -264,21 +295,21 @@ export function LeadOpportunity({
             <div>
               <div className="text-xs text-[var(--muted)]">Name</div>
               <div className="mt-1 text-sm font-medium">
-                {openOpportunity.name}
+                {currentOpportunity.name}
               </div>
             </div>
 
             <div>
               <div className="text-xs text-[var(--muted)]">Stage</div>
               <div className="mt-1 text-sm font-medium">
-                {openOpportunity.stage}
+                {currentOpportunity.stage}
               </div>
             </div>
 
             <div>
               <div className="text-xs text-[var(--muted)]">Value</div>
               <div className="mt-1 text-sm font-medium">
-                ₹{openOpportunity.value.toLocaleString("en-IN")}
+                ₹{currentOpportunity.value.toLocaleString("en-IN")}
               </div>
             </div>
 
@@ -287,7 +318,7 @@ export function LeadOpportunity({
                 Probability
               </div>
               <div className="mt-1 text-sm font-medium">
-                {openOpportunity.probability}%
+                {currentOpportunity.probability}%
               </div>
             </div>
           </div>
@@ -329,6 +360,17 @@ export function LeadOpportunity({
             >
               Hold
             </button>
+
+            {currentOpportunity.status === "WON" ? (
+              <button
+                type="button"
+                onClick={convertToClient}
+                disabled={isPending || clientCreated}
+                className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-300 transition hover:bg-violet-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {clientCreated ? "Client Created" : "Convert to Client"}
+              </button>
+            ) : null}
           </div>
 
           <div className="mt-4 grid gap-4 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-2 lg:grid-cols-4">
