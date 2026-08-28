@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import {
   BriefcaseBusiness,
+  Save,
   CheckCircle2,
   Plus,
 } from "lucide-react";
-import { createOpportunityAction } from "@/app/leads/opportunity-actions";
+import { createOpportunityAction, updateOpportunityAction } from "@/app/leads/opportunity-actions";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Opportunity =
@@ -38,6 +39,13 @@ export function LeadOpportunity({
   const [expectedCloseDate, setExpectedCloseDate] = useState("");
   const [notes, setNotes] = useState("");
 
+  const [editingStage, setEditingStage] =
+    useState<(typeof stages)[number]>("DISCOVERY");
+  const [editingProbability, setEditingProbability] = useState("50");
+  const [editingValue, setEditingValue] = useState("0");
+  const [editingNotes, setEditingNotes] = useState("");
+  const [editingCloseDate, setEditingCloseDate] = useState("");
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -45,6 +53,117 @@ export function LeadOpportunity({
   const openOpportunity = opportunities.find(
     (item) => item.status === "OPEN",
   );
+
+  function beginEdit() {
+    if (!openOpportunity) {
+      return;
+    }
+
+    setEditingStage(
+      stages.includes(openOpportunity.stage as (typeof stages)[number])
+        ? (openOpportunity.stage as (typeof stages)[number])
+        : "DISCOVERY",
+    );
+    setEditingProbability(String(openOpportunity.probability));
+    setEditingValue(String(openOpportunity.value));
+    setEditingNotes(openOpportunity.notes ?? "");
+    setEditingCloseDate(openOpportunity.expected_close_date ?? "");
+    setError("");
+    setMessage("");
+  }
+
+  function saveOpportunity() {
+    if (!openOpportunity) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    const numericValue = Number(editingValue);
+    const numericProbability = Number(editingProbability);
+
+    if (!Number.isFinite(numericValue) || numericValue < 0) {
+      setError("Opportunity value must be a valid non-negative number.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(numericProbability) ||
+      numericProbability < 0 ||
+      numericProbability > 100
+    ) {
+      setError("Probability must be between 0 and 100.");
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const updated = await updateOpportunityAction({
+          opportunityId: openOpportunity.id,
+          stage: editingStage,
+          value: numericValue,
+          probability: numericProbability,
+          expected_close_date: editingCloseDate || null,
+          notes: editingNotes.trim() || null,
+        });
+
+        setOpportunities((current) =>
+          current.map((item) =>
+            item.id === updated.id ? updated : item,
+          ),
+        );
+
+        setMessage("Opportunity updated.");
+      } catch (value) {
+        setError(
+          value instanceof Error
+            ? value.message
+            : "Failed to update opportunity.",
+        );
+      }
+    });
+  }
+
+  function updateOutcome(
+    status: "WON" | "LOST" | "ON_HOLD",
+  ) {
+    if (!openOpportunity) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    startTransition(async () => {
+      try {
+        const updated = await updateOpportunityAction({
+          opportunityId: openOpportunity.id,
+          status,
+        });
+
+        setOpportunities((current) =>
+          current.map((item) =>
+            item.id === updated.id ? updated : item,
+          ),
+        );
+
+        setMessage(
+          status === "WON"
+            ? "Opportunity marked won."
+            : status === "LOST"
+              ? "Opportunity marked lost."
+              : "Opportunity placed on hold.",
+        );
+      } catch (value) {
+        setError(
+          value instanceof Error
+            ? value.message
+            : "Failed to update opportunity.",
+        );
+      }
+    });
+  }
 
   function create() {
     setError("");
@@ -170,6 +289,166 @@ export function LeadOpportunity({
               <div className="mt-1 text-sm font-medium">
                 {openOpportunity.probability}%
               </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={beginEdit}
+              disabled={isPending}
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-medium transition hover:bg-black/5 disabled:opacity-60 dark:hover:bg-white/5"
+            >
+              <Save className="h-3.5 w-3.5" />
+              Edit Opportunity
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateOutcome("WON")}
+              disabled={isPending}
+              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 disabled:opacity-60"
+            >
+              Mark Won
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateOutcome("LOST")}
+              disabled={isPending}
+              className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 disabled:opacity-60"
+            >
+              Mark Lost
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateOutcome("ON_HOLD")}
+              disabled={isPending}
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300 disabled:opacity-60"
+            >
+              Hold
+            </button>
+          </div>
+
+          <div className="mt-4 grid gap-4 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                htmlFor="edit-opportunity-stage"
+                className="text-xs font-medium text-[var(--muted)]"
+              >
+                Stage
+              </label>
+              <select
+                id="edit-opportunity-stage"
+                value={editingStage}
+                onFocus={beginEdit}
+                onChange={(event) =>
+                  setEditingStage(
+                    event.target.value as (typeof stages)[number],
+                  )
+                }
+                disabled={isPending}
+                className="mt-2 w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-violet-500"
+              >
+                {stages.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="edit-opportunity-value"
+                className="text-xs font-medium text-[var(--muted)]"
+              >
+                Value (₹)
+              </label>
+              <input
+                id="edit-opportunity-value"
+                type="number"
+                min="0"
+                step="100"
+                value={editingValue}
+                onFocus={beginEdit}
+                onChange={(event) => setEditingValue(event.target.value)}
+                disabled={isPending}
+                className="mt-2 w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="edit-opportunity-probability"
+                className="text-xs font-medium text-[var(--muted)]"
+              >
+                Probability (%)
+              </label>
+              <input
+                id="edit-opportunity-probability"
+                type="number"
+                min="0"
+                max="100"
+                value={editingProbability}
+                onFocus={beginEdit}
+                onChange={(event) =>
+                  setEditingProbability(event.target.value)
+                }
+                disabled={isPending}
+                className="mt-2 w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="edit-opportunity-close-date"
+                className="text-xs font-medium text-[var(--muted)]"
+              >
+                Expected close
+              </label>
+              <input
+                id="edit-opportunity-close-date"
+                type="date"
+                value={editingCloseDate}
+                onFocus={beginEdit}
+                onChange={(event) =>
+                  setEditingCloseDate(event.target.value)
+                }
+                disabled={isPending}
+                className="mt-2 w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-4">
+              <label
+                htmlFor="edit-opportunity-notes"
+                className="text-xs font-medium text-[var(--muted)]"
+              >
+                Notes
+              </label>
+              <textarea
+                id="edit-opportunity-notes"
+                rows={3}
+                value={editingNotes}
+                onFocus={beginEdit}
+                onChange={(event) => setEditingNotes(event.target.value)}
+                disabled={isPending}
+                className="mt-2 w-full resize-y rounded-lg border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm leading-6 outline-none placeholder:text-[var(--muted)] focus:border-violet-500"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+              <button
+                type="button"
+                onClick={saveOpportunity}
+                disabled={isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {isPending ? "Saving..." : "Save Changes"}
+              </button>
             </div>
           </div>
         </div>

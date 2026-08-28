@@ -5,20 +5,28 @@ import type { Database } from "@/lib/supabase/database.types";
 type OpportunityInsert =
   Database["public"]["Tables"]["opportunities"]["Insert"];
 
+type OpportunityUpdate =
+  Database["public"]["Tables"]["opportunities"]["Update"];
+
 type OpportunityStatus =
   Database["public"]["Enums"]["opportunity_status"];
 
 type LeadStatus =
   Database["public"]["Enums"]["lead_status"];
 
-export async function createLeadOpportunity(
-  input: Omit<
-    OpportunityInsert,
-    "owner_id" | "lead_id"
-  > & {
-    lead_id: string;
-  },
-) {
+const PIPELINE_STAGES = [
+  "DISCOVERY",
+  "PROPOSAL",
+  "NEGOTIATION",
+] as const;
+
+type PipelineStage = (typeof PIPELINE_STAGES)[number];
+
+function isPipelineStage(value: LeadStatus): value is PipelineStage {
+  return PIPELINE_STAGES.includes(value as PipelineStage);
+}
+
+async function getAuthenticatedUser() {
   const supabase = await createClient();
 
   const {
@@ -31,8 +39,18 @@ export async function createLeadOpportunity(
   }
 
   if (!user) {
-    throw new Error("You must be signed in to create an opportunity.");
+    throw new Error("You must be signed in.");
   }
+
+  return { supabase, user };
+}
+
+export async function createLeadOpportunity(
+  input: Omit<OpportunityInsert, "owner_id" | "lead_id"> & {
+    lead_id: string;
+  },
+) {
+  const { supabase, user } = await getAuthenticatedUser();
 
   const { data: lead, error: leadError } = await supabase
     .from("leads")
@@ -92,9 +110,7 @@ export async function createLeadOpportunity(
   }
 
   const nextLeadStatus =
-    input.stage === "DISCOVERY" ||
-    input.stage === "PROPOSAL" ||
-    input.stage === "NEGOTIATION"
+    input.stage && isPipelineStage(input.stage)
       ? input.stage
       : ("DISCOVERY" satisfies LeadStatus);
 
@@ -132,21 +148,156 @@ export async function createLeadOpportunity(
   };
 }
 
+export async function updateLeadOpportunity(
+  opportunityId: string,
+  input: {
+    stage?: PipelineStage;
+    status?: OpportunityStatus;
+    value?: number;
+    probability?: number;
+    expected_close_date?: string | null;
+    notes?: string | null;
+  },
+) {
+  const { supabase, user } = await getAuthenticatedUser();
+
+  const { data: existing, error: existingError } = await supabase
+    .from("opportunities")
+    .select("*")
+    .eq("id", opportunityId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (existingError) {
+    throw new Error(
+      `Failed to load opportunity: ${existingError.message}`,
+    );
+  }
+
+  if (!existing) {
+    throw new Error("Opportunity not found.");
+  }
+
+  if (existing.status !== "OPEN") {
+    throw new Error("Closed opportunities cannot be edited.");
+  }
+
+  if (
+    input.value !== undefined &&
+    (!Number.isFinite(input.value) || input.value < 0)
+  ) {
+    throw new Error("Opportunity value must be a valid non-negative number.");
+  }
+
+  if (
+    input.probability !== undefined &&
+    (!Number.isFinite(input.probability) ||
+      input.probability < 0 ||
+      input.probability > 100)
+  ) {
+    throw new Error("Probability must be between 0 and 100.");
+  }
+
+  const nextStatus = input.status ?? existing.status;
+  const nextStage = input.stage ?? existing.stage;
+
+  const update: OpportunityUpdate = {
+    ...(input.stage !== undefined ? { stage: input.stage } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.value !== undefined ? { value: input.value } : {}),
+    ...(input.probability !== undefined
+      ? { probability: input.probability }
+      : {}),
+    ...(input.expected_close_date !== undefined
+      ? { expected_close_date: input.expected_close_date }
+      : {}),
+    ...(input.notes !== undefined ? { notes: input.notes } : {}),
+  };
+
+  const { data: opportunity, error: updateError } = await supabase
+    .from("opportunities")
+    .update(update)
+    .eq("id", existing.id)
+    .eq("owner_id", user.id)
+    .select()
+    .single();
+
+  if (updateError) {
+    throw new Error(
+      `Failed to update opportunity: ${updateError.message}`,
+    );
+  }
+
+  if (opportunity.lead_id) {
+    let nextLeadStatus: LeadStatus | null = null;
+
+    if (nextStatus === "WON") {
+      nextLeadStatus = "WON";
+    } else if (nextStatus === "LOST") {
+      nextLeadStatus = "LOST";
+    } else if (nextStatus === "OPEN" && isPipelineStage(nextStage)) {
+      nextLeadStatus = nextStage;
+    }
+
+    if (nextLeadStatus) {
+      const { error: leadUpdateError } = await supabase
+        .from("leads")
+        .update({
+          status: nextLeadStatus,
+        })
+        .eq("id", opportunity.lead_id)
+        .eq("owner_id", user.id);
+
+      if (leadUpdateError) {
+        throw new Error(
+          `Opportunity updated, but lead status synchronization failed: ${leadUpdateError.message}`,
+        );
+      }
+    }
+  }
+
+  const changes = {
+    ...(input.stage !== undefined ? { stage: input.stage } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.value !== undefined ? { value: input.value } : {}),
+    ...(input.probability !== undefined
+      ? { probability: input.probability }
+      : {}),
+    ...(input.expected_close_date !== undefined
+      ? { expected_close_date: input.expected_close_date }
+      : {}),
+  };
+
+  const actionLabel =
+    input.status === "WON"
+      ? "Opportunity marked won"
+      : input.status === "LOST"
+        ? "Opportunity marked lost"
+        : input.status === "ON_HOLD"
+          ? "Opportunity placed on hold"
+          : input.stage
+            ? `Opportunity moved to ${input.stage}`
+            : "Opportunity updated";
+
+  await createActivity({
+    lead_id: opportunity.lead_id,
+    opportunity_id: opportunity.id,
+    type: "OPPORTUNITY_UPDATED",
+    title: actionLabel,
+    description: `${opportunity.name} was updated.`,
+    metadata: {
+      opportunity_id: opportunity.id,
+      previous_stage: existing.stage,
+      previous_status: existing.status,
+      changes,
+    },
+  });
+
+  return opportunity;
+}
+
 export async function getLeadOpportunities(leadId: string) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError) {
-    throw new Error("Unable to verify the current user.");
-  }
-
-  if (!user) {
-    throw new Error("You must be signed in to view opportunities.");
-  }
+  const { supabase, user } = await getAuthenticatedUser();
 
   const { data, error } = await supabase
     .from("opportunities")
