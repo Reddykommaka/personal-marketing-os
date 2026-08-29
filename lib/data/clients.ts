@@ -146,3 +146,106 @@ export async function convertLeadToClient(leadId: string) {
     created: true,
   };
 }
+
+type ClientUpdate =
+  Database["public"]["Tables"]["clients"]["Update"];
+
+export async function getClients() {
+  const { supabase, user } = await getAuthenticatedUser();
+
+  const { data, error } = await supabase
+    .from("clients")
+    .select("*")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(`Failed to load clients: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getClientStats() {
+  const clients = await getClients();
+
+  return {
+    total: clients.length,
+    active: clients.filter((client) => client.status === "ACTIVE").length,
+    inactive: clients.filter((client) => client.status === "INACTIVE").length,
+    archived: clients.filter((client) => client.status === "ARCHIVED").length,
+  };
+}
+
+export async function getClientById(id: string) {
+  const { supabase, user } = await getAuthenticatedUser();
+
+  const { data, error } = await supabase
+    .from("clients")
+    .select("*")
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to load client: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function updateClient(
+  clientId: string,
+  input: Pick<ClientUpdate, "name" | "email" | "phone" | "status" | "notes">,
+) {
+  const { supabase, user } = await getAuthenticatedUser();
+
+  const { data: existing, error: existingError } = await supabase
+    .from("clients")
+    .select("*")
+    .eq("id", clientId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (existingError) {
+    throw new Error(
+      `Failed to load client: ${existingError.message}`,
+    );
+  }
+
+  if (!existing) {
+    throw new Error("Client not found.");
+  }
+
+  const { data: client, error } = await supabase
+    .from("clients")
+    .update({
+      ...input,
+      name: input.name?.trim() || existing.name,
+      email: input.email?.trim() || null,
+      phone: input.phone?.trim() || null,
+      notes: input.notes?.trim() || null,
+    })
+    .eq("id", clientId)
+    .eq("owner_id", user.id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Failed to update client: ${error.message}`);
+  }
+
+  await createActivity({
+    lead_id: client.lead_id,
+    opportunity_id: null,
+    type: "CLIENT_UPDATED",
+    title: "Client updated",
+    description: `${client.name} client information was updated.`,
+    metadata: {
+      client_id: client.id,
+      changes: input,
+    },
+  });
+
+  return client;
+}
