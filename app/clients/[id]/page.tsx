@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { Sidebar } from "@/components/layout/sidebar";
+import { ClientProjects } from "@/components/clients/client-projects";
 import { getClientWorkspace } from "@/lib/data/client-workspace";
 
 type ClientPageProps = {
@@ -164,45 +165,10 @@ export default async function ClientPage({ params }: ClientPageProps) {
             )}
           </section>
 
-          <section className="rounded-xl border border-[var(--line)] p-5">
-            <div className="flex items-center gap-2">
-              <FolderKanban className="h-4 w-4 text-violet-400" />
-              <h2 className="font-medium">Projects</h2>
-            </div>
-
-            {projects.length === 0 ? (
-              <div className="mt-4 rounded-lg border border-dashed border-[var(--line)] p-6 text-center">
-                <p className="text-sm font-medium">No projects yet</p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  Projects created for this client will appear here.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {projects.map((project) => (
-                  <div
-                    key={project.id}
-                    className="rounded-lg border border-[var(--line)] p-4"
-                  >
-                    <div className="font-medium">{project.name}</div>
-                    <div className="mt-1 text-xs text-[var(--muted)]">
-                      {project.status}
-                    </div>
-
-                    {project.due_date ? (
-                      <div className="mt-3 flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                        <CalendarDays className="h-3.5 w-3.5" />
-                        Due{" "}
-                        {new Date(project.due_date).toLocaleDateString(
-                          "en-IN",
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <ClientProjects
+            clientId={client.id}
+            initialProjects={projects}
+          />
 
           <section className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-xl border border-[var(--line)] p-5">
