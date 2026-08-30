@@ -44,6 +44,22 @@ export async function getLeadRequirements(leadId: string) {
   return data;
 }
 
+export async function getRequirements() {
+  const { supabase, user } = await getAuthenticatedUser();
+
+  const { data, error } = await supabase
+    .from("requirements")
+    .select("*")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(`Failed to load requirements: ${error.message}`);
+  }
+
+  return data;
+}
+
 export async function createLeadRequirements(
   input: Omit<RequirementInsert, "owner_id" | "lead_id"> & {
     lead_id: string;
