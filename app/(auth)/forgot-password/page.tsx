@@ -43,9 +43,10 @@ export default function ForgotPasswordPage() {
             className="mb-4 size-14 rounded-2xl"
           />
           <h1 className="text-2xl font-semibold">Reset your password</h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          We'll send you a secure password reset link.
-        </p>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            We'll send you a secure password reset link.
+          </p>
+        </div>
 
         <form onSubmit={submit} className="mt-7 space-y-4">
           <div>
