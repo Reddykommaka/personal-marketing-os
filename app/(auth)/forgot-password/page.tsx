@@ -1,0 +1,86 @@
+"use client";
+
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import Link from "next/link";
+
+export default function ForgotPasswordPage() {
+  const supabase = createClient();
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    setLoading(true);
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim(),
+      {
+        redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
+      },
+    );
+
+    if (error) {
+      setError(error.message);
+    } else {
+      setMessage("If that email exists, a password reset link has been sent.");
+    }
+
+    setLoading(false);
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[var(--background)] p-5">
+      <section className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-6 shadow-2xl">
+        <h1 className="text-2xl font-semibold">Reset your password</h1>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          We'll send you a secure password reset link.
+        </p>
+
+        <form onSubmit={submit} className="mt-7 space-y-4">
+          <div>
+            <label className="text-xs font-medium">Email</label>
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-2 w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-violet-500"
+              placeholder="you@example.com"
+            />
+          </div>
+
+          {error && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+              {error}
+            </div>
+          )}
+
+          {message && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+              {message}
+            </div>
+          )}
+
+          <button
+            disabled={loading}
+            className="w-full rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {loading ? "Sending..." : "Send reset link"}
+          </button>
+        </form>
+
+        <Link
+          href="/login"
+          className="mt-6 block text-center text-sm text-violet-400"
+        >
+          Back to sign in
+        </Link>
+      </section>
+    </main>
+  );
+}
