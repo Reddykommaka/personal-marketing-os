@@ -54,8 +54,12 @@ export default function ResetPasswordPage() {
     <main className="grid min-h-screen place-items-center bg-[var(--background)] p-5">
       <section className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-6 shadow-2xl">
         <div className="mb-7">
-          <div className="mb-4 grid size-11 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-500 font-bold text-white">
-            PM
+          <div className="mb-4">
+            <img
+              src="/pmo-logo.svg"
+              alt="Personal Marketing OS"
+              className="size-14 rounded-2xl"
+            />
           </div>
 
           <h1 className="text-2xl font-semibold">Create a new password</h1>

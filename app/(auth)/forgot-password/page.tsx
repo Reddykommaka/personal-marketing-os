@@ -36,7 +36,13 @@ export default function ForgotPasswordPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--background)] p-5">
       <section className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-6 shadow-2xl">
-        <h1 className="text-2xl font-semibold">Reset your password</h1>
+        <div className="mb-7">
+          <img
+            src="/pmo-logo.svg"
+            alt="Personal Marketing OS"
+            className="mb-4 size-14 rounded-2xl"
+          />
+          <h1 className="text-2xl font-semibold">Reset your password</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
           We'll send you a secure password reset link.
         </p>
